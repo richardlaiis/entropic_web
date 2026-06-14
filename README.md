@@ -1,4 +1,4 @@
-# first-p5js-project
+# Entropic Web: Patient Zero
 
 ## Getting Started
 
