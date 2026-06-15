@@ -6,7 +6,8 @@ let glitchSound;
 let ripples = []; 
 
 let clickCount = 0; 
-const MAX_CLICKS = 5; 
+// 1. 將最大點擊次數修改為 7 次
+const MAX_CLICKS = 7; 
 
 function setup() {
   numNodes = floor((windowWidth * windowHeight) / 12000);
@@ -27,7 +28,8 @@ function setup() {
       baseVy: random(-0.4, 0.4),
       infected: false,
       neighbors: [],     
-      localIntensity: 0  
+      localIntensity: 0,
+      clickBoost: 0 // 新增：紀錄該節點受到額外點擊刺激的強度
     });
   }
 }
@@ -38,11 +40,10 @@ function draw() {
 
   let effectiveClick = min(clickCount, MAX_CLICKS);
 
-  // 【調整】大幅縮小抖動範圍，改為細緻的高頻微震
   let baseCurrentDist = min(baseConnectionDistance + effectiveClick * 15, 300);
-  let jitterAmp = 1 + effectiveClick * 0.8;         // 抖動變小
-  let edgeGlitchAmp = 10 + effectiveClick * 3;      // 折線變克制
-  let chromaOffset = 3 + effectiveClick * 1.5;      // RGB錯位保留
+  let jitterAmp = 1 + effectiveClick * 0.8;         
+  let edgeGlitchAmp = 10 + effectiveClick * 3;      
+  let chromaOffset = 3 + effectiveClick * 1.5;      
 
   if (infectionRatio > 0.3 && random() < infectionRatio) {
     background(random(40, 60), 0, random(0, 15), 80);
@@ -141,8 +142,9 @@ function draw() {
       n.neighbors.push(potentialNeighbors[k].node);
     }
 
+    // 將 clickBoost（點擊刺激）疊加進局部的混亂強度中
     let infectedNeighborsCount = n.neighbors.filter(nb => nb.infected).length;
-    n.localIntensity = n.infected ? (1 + infectedNeighborsCount * 1.5) : 0;
+    n.localIntensity = n.infected ? (1 + infectedNeighborsCount * 1.5 + n.clickBoost) : 0;
   }
 
   // ==========================================
@@ -244,18 +246,29 @@ function mousePressed() {
     isNumb: isSystemDestroyed
   });
 
+  // 如果點擊次數超過上限，產生麻木波紋後直接終止，不影響節點
+  if (isSystemDestroyed) return;
+
   let closestNode = null;
   let recordDist = Infinity;
   
   for (let i = 0; i < nodes.length; i++) {
     let d = dist(mouseX, mouseY, nodes[i].x, nodes[i].y);
+    
+    // 尋找最近的節點進行初始感染
     if (d < recordDist) {
       recordDist = d;
       closestNode = nodes[i];
     }
+    
+    // 2. 當點擊在已經感染的節點附近（半徑 150 像素內），大幅提升其 Glitch 與震動強度
+    if (d < 150 && nodes[i].infected) {
+      nodes[i].clickBoost += 2; 
+    }
   }
   
-  if (closestNode && recordDist < 100) {
+  // 針對原本未感染的節點進行初次感染
+  if (closestNode && recordDist < 100 && !closestNode.infected) {
     closestNode.infected = true;
   }
 }
